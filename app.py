@@ -7,6 +7,9 @@ from openpyxl.styles import NamedStyle
 from datetime import datetime, timedelta
 import tempfile
 
+# ? Variables globales con mensaje
+mensaje_inicio = "Aquí se mostrará el archivo 📄 una vez haya terminado de consolidarse. Para comenzar, haz clic sobre el botón de arriba 👆 o arrastra tu archivo ✊"
+
 # ? Instancia de sesiones globales
 if "archivo_consolidado" not in st.session_state:
     st.session_state["archivo_consolidado"] = None
@@ -16,7 +19,6 @@ if "nombre_archivo" not in st.session_state:
 
 if "archivo_extension" not in st.session_state:
     st.session_state["archivo_extension"] = None
-
 
 # ? Fragmentos
 # todo: Decorador para procesar mejor la caché
@@ -147,7 +149,7 @@ with col2:
         help='Sube tu archivo, posteriormente se despliega el botón "Consolidar" para continuar con el proceso.',
     )
 
-    # * Conficional que permite mostrar indicaciones en caso que se encuentre un archivo selecciondo
+    # * Condicional que permite mostrar indicaciones en caso que se encuentre un archivo selecciondo
     if archivo:
         st.caption("Haz clic sobre ✖️ para eliminar el archivo.")
 
@@ -176,18 +178,30 @@ archivo_consolidado = st.session_state["archivo_consolidado"]
 nombre_archivo = st.session_state["nombre_archivo"]
 archivo_extension = st.session_state["archivo_extension"]
 
+# ?[testing] Testing variables
+# todo [testing] En caso que el archivo haya sido subido, instancia las variables
+if archivo:
+    nombre_session_testing = f"{nombre_archivo}.{archivo_extension}"
+    nombre_archivo_testing = archivo.name
+
 # ? Condicional que muestra mensaje de inicio en caso de no haber elegido un archivo
 # todo: En caso de que el usuario no haya elegido un archivo o lo haya retirado, se mostrará el mensaje
 if archivo == None or nombre_archivo == None:
-    st.write(
-        "Aquí se mostrará el archivo 📄 una vez haya terminado de consolidarse. Para comenzar, haz clic sobre el botón de arriba 👆 o arrastra tu archivo ✊"
+    st.write(mensaje_inicio)
+
+# todo [testing] Si los nombres son diferentes, significa que el usuario ha cambiado de archivo
+elif nombre_archivo_testing != nombre_session_testing:
+    print(
+        f"Los nombres son diferentes: Archivo que ha sido pasado: {nombre_archivo_testing}  Archivo en caché: {nombre_session_testing}"
     )
+    st.write(mensaje_inicio)
+    st.cache_data.clear()
 
 elif nombre_archivo != None:
     # ! BODY - 2DO CASE - TABS
     # ? Se organiza el cuerpo del contenido a partir de tabs
-    st.caption(
-        'En la pestaña "Historial de procesos :material/update:" puede observar el proceso de su archivo...'
+    st.success(
+        '¡Consolidación hecha con éxito! En la pestaña "Historial de procesos :material/update:" puede observar los procesos que son realizados para su archivo...'
     )
     tab_Info, tab_Data, tab_Logs = st.tabs(
         [
@@ -206,16 +220,22 @@ elif nombre_archivo != None:
             unsafe_allow_html=True,
         )
         st.write(archivo_consolidado)
-        st.error("Pase el mouse sobre la tabla para interactuar con ella: Puede buscar en los registros de la tabla haciendo clic sobre la lupa en la parte superior derecha o hacerla más grande, pero no descargue el archivo por este medio.")
+        st.error(
+            "Pase el mouse sobre la tabla para interactuar con ella: Puede buscar en los registros de la tabla haciendo clic sobre la lupa en la parte superior derecha o hacerla más grande, pero no descargue el archivo por este medio."
+        )
 
     # ! Tab info - Se muestran características y datos del archivo
     with tab_Info:
+
         # ! Ejecución
         # ? Historial de procesos
         with tab_Logs:
             st.subheader("Historial de procesos")
-            st.caption('<b>Al finalizar este proceso, podrás descargar tu archivo en "Características e información del archivo" que se encuentra en la primera pestaña.</b>', unsafe_allow_html = True)
-            
+            st.caption(
+                '<b>Al finalizar este proceso, podrás descargar tu archivo en "Características e información del archivo" que se encuentra en la primera pestaña.</b>',
+                unsafe_allow_html=True,
+            )
+
             # * Mensaje de consolidación
             st.success("Consolidación realizada con éxito ✅")
 
@@ -239,12 +259,17 @@ elif nombre_archivo != None:
             st.success(
                 "Archivo procesado y listo para descargar en formato Excel (.xlsx)"
             )
-            
-            st.caption('Su archivo se ha procesado de forma exitosa. Para descargar, modificar el nombre o extensión del archivo, dirígete a "Características e información del archivo :material/info:"')
+
+            st.caption(
+                '<b>Su archivo se ha procesado de forma exitosa. Para descargar, modificar el nombre o extensión del archivo, dirígete a "Características e información del archivo "</b>', unsafe_allow_html=True
+            )
 
         # ? Características del archivo
         tab_Info.subheader("Características e información del archivo :material/info:")
-        st.caption("<b>Aquí puedes ver los detalles de tu archivo o modificarlos según tus necesidades.</b>", unsafe_allow_html = True)
+        st.caption(
+            "<b>Aquí puedes ver los detalles de tu archivo o modificarlos según tus necesidades.</b>",
+            unsafe_allow_html=True,
+        )
         with st.expander(
             "Editar características del archivo :material/edit:", expanded=True
         ):
@@ -261,8 +286,10 @@ elif nombre_archivo != None:
                     ["xlsx", "csv"],
                     index=0,
                 )
-                
-                st.error('Haz clic en "Aplicar cambios" para guardar de forma correcta los cambios realizados.')
+
+                st.error(
+                    'Haz clic en "Aplicar cambios" para guardar de forma correcta los cambios realizados.'
+                )
                 if st.form_submit_button("Apalicar cambios"):
                     st.toast("Los cambios han sido registrados")
 
@@ -301,7 +328,7 @@ elif nombre_archivo != None:
             archivo_basura = archivo_csv
             ruta = os.path.join(os.getcwd(), archivo_csv)
             os.remove(ruta)
-            print("Limpieza realizada")
+            print("Limpieza realizada. Archivo convertido exitósamente...")
 
             st.error(
                 "Si abre el archivo con formato CSV en Excel, ajuste la primera celda ('A') para observar los datos."
@@ -315,6 +342,7 @@ elif nombre_archivo != None:
                     data=file,
                     file_name=f"Consolidado_{nombre_archivo}.xlsx",
                 )
+
 
 # ! Secuencia
 
