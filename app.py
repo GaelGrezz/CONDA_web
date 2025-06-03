@@ -293,7 +293,7 @@ elif nombre_archivo != None:
                 st.error(
                     'Haz clic en "Aplicar cambios" para guardar de forma correcta los cambios realizados.'
                 )
-                if st.form_submit_button("Apalicar cambios"):
+                if st.form_submit_button("Aplicar cambios"):
                     st.toast("Los cambios han sido registrados")
 
         # ? Datos del archivo
