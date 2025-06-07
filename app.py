@@ -70,7 +70,7 @@ def convertirExcel(archivo):
 @st.cache_data
 def procesar_excel(archivo):
     wb = openpyxl.load_workbook(archivo)
-    hoja = wb.active  # Primera hoja activa
+    hoja = wb.active # Primera hoja activa
 
     # Ajustar el ancho de la columna A
     hoja.column_dimensions["A"].width = 25
