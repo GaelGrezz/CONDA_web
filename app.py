@@ -316,19 +316,17 @@ elif nombre_archivo != None:
         if archivo_extension == "csv":
             df = pd.read_excel(archivo_ajustado)
 
-            buffer = io.StringIO()
-
-            df.to_csv(buffer, index=False, encoding="utf-8-sig")
-
-            contenido_csv = buffer.getvalue()
+            buffer = io.BytesIO()
+            df.to_csv(buffer, index=False, encoding="cp1252")
+            buffer.seek(0)
 
             st.download_button(
-                label=f"Descargar en formato {archivo_extension} :material/download:",
-                data=contenido_csv,
+                label=f"Descargar en formato csv :material/download:",
+                data=buffer,
                 file_name=f"Consolidado_{nombre_archivo}.csv",
                 mime="text/csv",
             )
-            
+
             st.error(
                 "Si abre el archivo con formato CSV en Excel, ajuste la primera celda ('A') para observar los datos."
             )
