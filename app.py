@@ -4,11 +4,17 @@ import streamlit as st
 import os
 import io
 from openpyxl.styles import NamedStyle
+from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 from datetime import datetime, timedelta
 import tempfile
 
 # ? Variables globales con mensaje
 mensaje_inicio = "Aquí se mostrará el archivo 📄 una vez haya terminado de consolidarse. Para comenzar, haz clic sobre el botón de arriba 👆 o arrastra tu archivo ✊"
+
+ruta_exe = (
+    r"D:\Documents\Universidad\#6_Cuatrimestre\CONDA\Stage\CONDA_app\CONDA_app.exe"
+)
 
 # ? Instancia de sesiones globales
 if "archivo_consolidado" not in st.session_state:
@@ -26,32 +32,49 @@ if "archivo_extension" not in st.session_state:
 @st.cache_data
 # * Formateo de tiempo para primera columna
 def formatear_hora_minuto(df):
-    """Convierte la primera columna de un DataFrame a formato serial de Excel y asegura que Excel lo reconozca como fecha."""
-    df = pd.read_excel(df)
-    primera_columna = df.columns[0]
-
-    df[primera_columna] = pd.to_datetime(df[primera_columna], errors="coerce")
-    df[primera_columna] = df[primera_columna].map(
-        lambda x: (x.timestamp() / 86400) + 25569 if pd.notnull(x) else x
-    )
-
+    """
+    Convierte la primera columna de un DataFrame a formato de fecha y asegura 
+    que Excel lo reconozca como fecha formateada.
+    """
+    # Leer DataFrame si es un archivo
+    if not isinstance(df, pd.DataFrame):
+        df = pd.read_excel(df)
+    
+    # Crear buffer para almacenar el archivo Excel
     output = io.BytesIO()
     df.to_excel(output, index=False, engine="openpyxl")
     output.seek(0)
-
+    
+    # Cargar el archivo Excel y formatear la primera columna
     wb = openpyxl.load_workbook(output)
     ws = wb.active
+    
+    # Crear estilo de fecha personalizado
+    date_style = NamedStyle(name='datetime')
+    date_style.number_format = "DD/MM/YYYY HH:MM"
+    
+    # Aplicar el estilo a la columna A (empezando desde A2 para saltar el encabezado)
     for row in ws.iter_rows(min_row=2, min_col=1, max_col=1):
         for cell in row:
-            cell.number_format = "DD/MM/YYYY HH:MM:SS"
-
+            cell.style = date_style
+    
+    # Ajustar el ancho de la columna A (fechas) para evitar que se vean corrompidas
+    ws.column_dimensions['A'].width = 20
+    
+    # Guardar el archivo en el buffer
     output.seek(0)
+    wb.save(output)
+    output.seek(0)
+    
     return output
 
 
 @st.cache_data
 # * Convertir Dataframe a Excel
 def convertirExcel(archivo):
+    """
+    Convierte un DataFrame a formato Excel con formato adecuado para fechas.
+    """
     output = io.BytesIO()
     archivo.to_excel(output, index=True, engine="openpyxl")
     output.seek(0)
@@ -59,49 +82,83 @@ def convertirExcel(archivo):
     wb = openpyxl.load_workbook(output)
     ws = wb.active
 
+    # Crear estilo de fecha personalizado
+    date_style = NamedStyle(name='datetime_format')
+    date_style.number_format = "DD/MM/YYYY HH:MM"
+    
+    # Aplicar el estilo a la columna A desde la segunda fila
     for row in ws.iter_rows(min_row=2, min_col=1, max_col=1):
         for cell in row:
-            cell.number_format = "hh:mm"
+            cell.style = date_style
 
+    # Preparar el buffer para retornarlo
     output.seek(0)
+    wb.save(output)
+    output.seek(0)
+    
     return output
 
 
 @st.cache_data
 def procesar_excel(archivo):
+    """
+    Procesa un archivo Excel para formatear fechas y ajustar columnas.
+    """
+    # Cargar el archivo
     wb = openpyxl.load_workbook(archivo)
-    hoja = wb.active # Primera hoja activa
-
+    ws = wb.active
+    
     # Ajustar el ancho de la columna A
-    hoja.column_dimensions["A"].width = 25
-
+    ws.column_dimensions["A"].width = 25
+    
     # Crear estilo para fecha
     date_style = NamedStyle(name="datetime_format")
-    date_style.number_format = "DD/MM/YYYY HH:MM:SS"
-
+    date_style.number_format = "DD/MM/YYYY HH:MM"
+    
     # Iterar sobre la columna A desde la segunda fila
-    for fila in hoja.iter_rows(min_row=2, min_col=1, max_col=1):
-        for celda in fila:
-            if isinstance(
-                celda.value, (int, float)
-            ):  # Convertir si es un número decimal
-                fecha = datetime.fromordinal(693594 + int(celda.value))
-                hora = int((celda.value % 1) * 24)
-                minuto = int((celda.value % 1 * 1440) % 60)
-
-                # Ajustar minutos al múltiplo de 5 más cercano
-                minuto = (minuto // 5) * 5
-
-                if minuto >= 60:
-                    fecha += timedelta(hours=1)
-                    minuto = 0
-
-                fecha = fecha.replace(
-                    hour=hora, minute=minuto, second=0
-                )  # Segundos siempre en 0
-                celda.value = fecha  # Asegurar que la celda almacene un objeto datetime
-                celda.style = date_style  # Aplicar formato
-
+    for row in range(2, ws.max_row + 1):
+        cell = ws.cell(row=row, column=1)
+        if isinstance(cell.value, (int, float)):
+            # Convertir si es un número decimal a fecha datetime
+            fecha = datetime.fromordinal(693594 + int(cell.value))
+            hora = int((cell.value % 1) * 24)
+            minuto = int((cell.value % 1 * 1440) % 60)
+            
+            # Ajustar minutos al múltiplo de 5 más cercano
+            minuto = (minuto // 5) * 5
+            
+            if minuto >= 60:
+                fecha += timedelta(hours=1)
+                minuto = 0
+                
+            fecha = fecha.replace(hour=hora, minute=minuto, second=0)
+            cell.value = fecha
+        
+        # Aplicar formato de fecha
+        cell.style = date_style
+    
+    # Ajustar todas las columnas automáticamente
+    for column in ws.columns:
+        max_length = 0
+        column_letter = get_column_letter(column[0].column)
+        
+        # Encontrar la longitud máxima del texto en la columna
+        for cell in column:
+            try:
+                if len(str(cell.value)) > max_length:
+                    max_length = len(str(cell.value))
+            except:
+                pass
+        
+        # Aplicar un ancho ajustado con margen
+        adjusted_width = (max_length + 2)
+        
+        # Para la columna A (fechas), aseguramos un ancho mínimo
+        if column_letter == 'A':
+            adjusted_width = max(adjusted_width, 20)
+        
+        ws.column_dimensions[column_letter].width = adjusted_width
+    
     # Guardar archivo temporal y devolverlo
     with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp_file:
         wb.save(tmp_file.name)
@@ -111,26 +168,75 @@ def procesar_excel(archivo):
 @st.cache_data
 # * Consolidar archivo
 def consolidarArchivo(archivo):
+    """
+    Consolida los datos del archivo agrupando por fecha y calculando la media.
+    Implementa el nuevo motor de consolidación.
+    """
+    # Obtener nombre y extensión del archivo
     archivo_nombre = archivo.name.split(".")[0]
-    archivo_extension = archivo_nombre
     archivo_extension = archivo.name.split(".")[1]
     st.session_state["archivo_extension"] = archivo_extension
     st.session_state["nombre_archivo"] = archivo_nombre
+    
+    # Leer según la extensión
     if archivo_extension == "xlsx":
         df = pd.read_excel(archivo)
-        Encabezados = list(df.columns)
-        df[Encabezados[0]] = df[Encabezados[0]].astype(str).str.slice(0, 16)
-        df = df.groupby(Encabezados[0]).mean()
-    else:
-        df = pd.read_csv(archivo)
-        Encabezados = list(df.columns)
-        df[Encabezados[0]] = df[Encabezados[0]].astype(str).str.slice(0, 16)
-        df = df.groupby(Encabezados[0]).mean()
+    else:  # csv
+        # Intentar con diferentes codificaciones y delimitadores comunes
+        try:
+            df = pd.read_csv(archivo, encoding='utf-8')
+        except UnicodeDecodeError:
+            try:
+                df = pd.read_csv(archivo, encoding='latin1')
+            except:
+                df = pd.read_csv(archivo, encoding='ISO-8859-1')
+        
+        # Si hay problemas con el delimitador, intenta otros comunes
+        if len(df.columns) == 1:
+            for delimiter in [';', '\t', '|']:
+                try:
+                    df = pd.read_csv(archivo, sep=delimiter, encoding='utf-8')
+                    if len(df.columns) > 1:
+                        break
+                except:
+                    continue
+    
+    # Obtener encabezados
+    Encabezados = list(df.columns)
+    
+    # Recortar la primera columna (fechas) a 16 caracteres
+    df[Encabezados[0]] = df[Encabezados[0]].astype(str).str.slice(0, 16)
+    
+    # Consolidar datos agrupando por fecha y calculando medias
+    df = df.groupby(Encabezados[0]).mean()
+    
+    # Convertir el índice a formato datetime
+    df.index = pd.to_datetime(df.index, errors='coerce')
+    
+    # Celebración visual
     st.balloons()
+    
     return df
 
 
 # ! HEADER
+
+# headCol1, headCol2 = st.columns([2, 1], gap="small", vertical_alignment="center")
+
+# if os.path.exists(ruta_exe):
+    with open(ruta_exe, "rb") as file:
+        exe_bytes = file.read()
+
+    with headCol1:
+        st.text("Más potencia, más poder... ")
+
+    with headCol2:
+        st.download_button(
+            label="Descargar CONDA",
+            data=exe_bytes,
+            file_name="CONDA_app.exe",
+            mime="application/vnd.microsoft.portable-executable",
+        )
 
 # ? Definir columnas
 col1, col2 = st.columns([1, 2], gap="medium", vertical_alignment="center")
@@ -339,14 +445,3 @@ elif nombre_archivo != None:
                     data=file,
                     file_name=f"Consolidado_{nombre_archivo}.xlsx",
                 )
-
-
-# ! Secuencia
-
-# st.session_state["archivo_consolidado"]
-
-# archivo_convertido = convertirExcel(st.session_state["archivo_consolidado"])
-
-# archivo_formateado = formatear_hora_minuto(archivo_convertido)
-
-# st.download_button("Descargar", data=archivo_formateado, file_name="test.xlsx")
