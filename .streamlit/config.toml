@@ -48,7 +48,7 @@ enableCORS = true
 enableXsrfProtection = true
 
 # Limitar la capacidad de subida de archivos al servidor (en MB)
-maxUploadSize = 30
+maxUploadSize = 190
 
 [browser]
 # ! Las configuraciones de server no se modifican, es importante que esta sección se mantenga con sus valores por defecto. En caso de requerirse, revise la documentación oficial de Streamlit.
