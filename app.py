@@ -284,6 +284,10 @@ def consolidarArchivo(archivo):
 
 
 # ! HEADER
+st.set_page_config(
+    page_title="CONDA web",
+    page_icon=":material/update:"
+)
 
 # ? Definir columnas
 col1, col2 = st.columns([1, 2], gap="medium", vertical_alignment="center")
