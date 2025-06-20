@@ -286,8 +286,6 @@ def consolidarArchivo(archivo):
         df_consolidado = consolidar_datos(df)
         df_consolidado = convertir_fechas(df_consolidado)
         
-        # Celebración visual
-        st.balloons()
         
         # Guardar el DataFrame consolidado en el estado de sesión
         st.session_state["df_consolidado"] = df_consolidado
@@ -303,6 +301,8 @@ def consolidarArchivo(archivo):
         st.session_state["archivo_procesado_xlsx"] = output_excel_procesado
         st.session_state["archivo_procesado_csv"] = output_csv
         
+        # Celebración visual
+        st.balloons()
         return df_consolidado
         
     except Exception as e:
@@ -512,3 +512,4 @@ elif nombre_archivo is not None:
                 file_name=f"Consolidado_{nombre_archivo}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             )
+            
